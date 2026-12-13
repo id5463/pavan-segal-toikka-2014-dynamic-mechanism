@@ -859,6 +859,7 @@ lemma contTypePath_splice_markov_step {φ : Fin T → (Fin T → ℝ) → E → 
       have hk_prev : k_next ≤ prev := Nat.le_sub_one_of_lt hlt
       exact ih prev.val hlt_prev prev rfl hk_prev
 
+omit [MeasurableSpace E] in
 lemma pathIRF_splice_markov_step {φ : Fin T → (Fin T → ℝ) → E → ℝ}
     (hM : MarkovTransition φ) (k : Fin T) (hk : k.val + 1 < T) (s : ℝ)
     (ε_step ε_tail : Fin T → E) :
@@ -915,8 +916,8 @@ lemma pathIRF_splice_markov_step {φ : Fin T → (Fin T → ℝ) → E → ℝ}
     rw [hprev, Function.update_self, Function.update_self]
   rw [hsplit, hstep_k, hirf_tail]
 
-/-- Monotonicity of `contTypePath` in the period-`k` type `z` when `φ` is monotone. -/
 omit [MeasurableSpace E] in
+/-- Monotonicity of `contTypePath` in the period-`k` type `z` when `φ` is monotone. -/
 lemma contTypePath_mono {φ : Fin T → (Fin T → ℝ) → E → ℝ} (hφ : Causal φ)
     (hφ_mono : ∀ t (θ θ' : Fin T → ℝ) e, (∀ j < t, θ j ≤ θ' j) → φ t θ e ≤ φ t θ' e)
     (k : Fin T) (θ_base : Fin T → ℝ) {z₁ z₂ : ℝ} (hz : z₁ ≤ z₂) (ε : Fin T → E) :
@@ -953,6 +954,7 @@ theorem dynamic_ic_sufficiency_monotone_allocation
     DynamicIC (linearEnv T δ φ) mech (Measure.pi ν) hT a b ∧
       mechanismValue (linearEnv T δ φ) mech (Measure.pi ν) hT a = V_anchor := by
   intro mech
+  let _ := hφ_mono
   let μ := Measure.pi ν
   let p_period := canonicalPeriodTransfer δ φ ν alloc c_anchor V_anchor
   have hp_causal : CausalAlloc p_period :=
@@ -1113,7 +1115,7 @@ theorem dynamic_ic_sufficiency_monotone_allocation
         by_cases hδ0 : δ = 0
         · simp_rw [h_os_split, hδ0, zero_mul, add_zero, integral_const, probReal_univ,
             smul_eq_mul, one_mul]
-          simp only [canonGross, hk, ↓reduceDIte, hδ0, zero_mul, add_zero]
+          simp only [canonGross, hk, ↓reduceDIte, zero_mul, add_zero]
           ring
         · let tailFun : (Fin T → E) → ℝ := fun ε_fut =>
             ∑ t ∈ Finset.Ici k_next,
@@ -1166,7 +1168,7 @@ theorem dynamic_ic_sufficiency_monotone_allocation
               · have hjn_le : k_next ≤ j := hkj
                 have hθ_j := contTypePath_splice_markov_step hM k hk θ_k ε_step ε_tail j hjn_le
                 rcases eq_or_lt_of_le hjn_le with rfl | hjn_lt
-                · simp only [not_lt_of_gt hk_lt_next, hk_lt_next.ne', ↓reduceIte]
+                · simp only [not_lt_of_gt hk_lt_next, hk_lt_next.ne', lt_irrefl, ↓reduceIte]
                   exact hθ_j.trans (contTypePath_self φ k_next (fun _ => 0) _ ε_tail)
                 · simp only [not_lt_of_gt hkj, hkj.ne', not_lt_of_gt hjn_lt, hjn_lt.ne', ↓reduceIte]
                   exact hθ_j
@@ -1252,12 +1254,12 @@ theorem dynamic_ic_sufficiency_monotone_allocation
                 (ε_step k_next) ∂μ := by
           rw [← integral_sub (reg.h_canonV_int k hk r_base θ_k r_k)
             (reg.h_canonV_int k hk r_base r_k r_k)]
-          have h_sub_eq : (fun ε =>
+          have h_sub_eq : (fun ε : Fin T → E =>
               canonValue δ φ ν alloc c_anchor V_anchor k_next r'_base
                 (φ k_next (Function.update (fun _ => 0) k θ_k) (ε k_next)) -
               canonValue δ φ ν alloc c_anchor V_anchor k_next r'_base
                 (φ k_next (Function.update (fun _ => 0) k r_k) (ε k_next))) =
-            (fun ε => ∫ s in r_k..θ_k,
+            (fun ε : Fin T → E => ∫ s in r_k..θ_k,
               oneShotSlope δ φ ν alloc k_next r'_base
                 (φ k_next (Function.update (fun _ => 0) k s) (ε k_next))
                 (φ k_next (Function.update (fun _ => 0) k s) (ε k_next)) *
