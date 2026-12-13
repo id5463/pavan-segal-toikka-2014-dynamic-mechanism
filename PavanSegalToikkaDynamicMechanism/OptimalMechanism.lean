@@ -2722,8 +2722,9 @@ lemma ar1_integral_eval (g : (Fin 2 → Bool) → ℝ) :
         g (fin2BoolEquiv.symm (false, false))) := by
   rw [integral_fintype Integrable.of_finite]
   have hwt : ∀ ε : Fin 2 → Bool,
-      ((Measure.pi νAR1) {ε}).toReal • g ε = (1 / 4 : ℝ) * g ε := by
+      (Measure.pi νAR1).real {ε} • g ε = (1 / 4 : ℝ) * g ε := by
     intro ε
+    dsimp only [Measure.real]
     rw [Measure.pi_singleton, Fin.prod_univ_two, smul_eq_mul]
     have h0 : νAR1 0 {ε 0} = 2⁻¹ := νBool_singleton (ε 0)
     have h1 : νAR1 1 {ε 1} = 2⁻¹ := νBool_singleton (ε 1)
@@ -2764,7 +2765,7 @@ lemma intervalIntegrable_of_aestronglyMeasurable_bounded {a b C : ℝ} (hab : a 
   refine (integrable_const C).mono' hm ?_
   rw [ae_restrict_iff' measurableSet_Ioc]
   exact Eventually.of_forall fun θ hθ => by
-    simpa only [Real.norm_eq_abs] using (hbd θ hθ).trans (le_abs_self C)
+    simpa only [Real.norm_eq_abs] using hbd θ hθ
 
 lemma monotoneOn_clamp_aestronglyMeasurable_bounded {a b : ℝ} (hab : a ≤ b)
     {g : ℝ → ℝ} (hg : MonotoneOn g (Icc a b)) :
@@ -2813,9 +2814,17 @@ lemma monotoneOn_clamp_aestronglyMeasurable_bounded {a b : ℝ} (hab : a ≤ b)
 
 lemma integral_affine (c d u v : ℝ) :
     ∫ s in u..v, (c * s + d) = c * (v ^ 2 - u ^ 2) / 2 + d * (v - u) := by
-  rw [intervalIntegral.integral_add ((continuous_id.intervalIntegrable u v).const_mul c)
-      intervalIntegrable_const,
-    intervalIntegral.integral_const_mul, integral_id, intervalIntegral.integral_const, smul_eq_mul]
+  have hd : ∀ x ∈ uIcc u v,
+      HasDerivAt (fun s : ℝ => c * s ^ 2 / 2 + d * s) (c * x + d) x := by
+    intro x _
+    have hid := hasDerivAt_id x
+    have h1 := (((hid.mul hid).const_mul c).div_const 2)
+    have h2 := hid.const_mul d
+    convert h1.add h2 using 1
+    · ext s; dsimp; ring
+    · dsimp; ring
+  have hcont : Continuous (fun s : ℝ => c * s + d) := by fun_prop
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hd (hcont.intervalIntegrable u v)]
   ring
 
 /-- Two-period AR(1) transition `θ₀' = 0` (unused at `t = 0`), `θ₁' = (1/2) θ₀ + εVal e₁`. -/
@@ -3034,7 +3043,7 @@ lemma ar1_oneShotSlope_bounds_mono (εVal : Bool → ℝ) (alloc : Fin 2 → (Fi
           · rcases fin2_eq t with rfl | rfl <;> exfalso <;> revert hkt <;> decide
       refine (Finset.sum_le_sum hterm_le).trans ?_
       rcases fin2_eq k with rfl | rfl
-      · have hici : Finset.Ici (0 : Fin 2) = Finset.univ := by ext t; simp [Fin.le_def]
+      · have hici : Finset.Ici (0 : Fin 2) = Finset.univ := by ext t; simp
         rw [hici, Fin.sum_univ_two]
         norm_num
       · have hici : Finset.Ici (1 : Fin 2) = {1} := by
@@ -3043,12 +3052,12 @@ lemma ar1_oneShotSlope_bounds_mono (εVal : Bool → ℝ) (alloc : Fin 2 → (Fi
         rw [hici, Finset.sum_singleton]
         norm_num
     refine ⟨?_, ?_⟩
-    · have h0 := integral_mono (integrable_const (0 : ℝ)) Integrable.of_finite hlo
+    · have h0 := integral_mono (integrable_const (μ := Measure.pi νAR1) (0 : ℝ)) Integrable.of_finite hlo
       simpa [oneShotSlope] using h0
-    · have h32 := integral_mono Integrable.of_finite (integrable_const (3 / 2 : ℝ)) hhi
+    · have h32 := integral_mono Integrable.of_finite (integrable_const (μ := Measure.pi νAR1) (3 / 2 : ℝ)) hhi
       simpa [oneShotSlope, probReal_univ] using h32
 
-noncomputable def ar1_canonicalMarkovReg (εVal : Bool → ℝ) (alloc : Fin 2 → (Fin 2 → ℝ) → ℝ)
+lemma ar1_canonicalMarkovReg (εVal : Bool → ℝ) (alloc : Fin 2 → (Fin 2 → ℝ) → ℝ)
     (halloc_mono : ∀ t (θ θ' : Fin 2 → ℝ), (∀ j ≤ t, θ j ≤ θ' j) → alloc t θ ≤ alloc t θ')
     (halloc_01 : ∀ t θ, alloc t θ ∈ Icc (0 : ℝ) 1)
     (c_anchor : Fin 2 → ℝ) (a b : ℝ) :
@@ -3121,7 +3130,7 @@ noncomputable def ar1_contEnvelopeReg (εVal : Bool → ℝ) (alloc : Fin 2 → 
           transfer (typePath (ar1Transition εVal) hT2 r ε) := by
       ext z
       dsimp only [contPayoff, linearEnv]
-      have hici : Finset.Ici (⟨0, hT2⟩ : Fin 2) = Finset.univ := by ext t; simp [Fin.le_def]
+      have hici : Finset.Ici (⟨0, hT2⟩ : Fin 2) = Finset.univ := by ext t; simp
       rw [hici, Fin.sum_univ_two]
       change (1 / 2 : ℝ) ^ (0 - 0) * (typePath (ar1Transition εVal) hT2 z ε 0 *
           alloc 0 (typePath (ar1Transition εVal) hT2 r ε)) +
@@ -3130,8 +3139,10 @@ noncomputable def ar1_contEnvelopeReg (εVal : Bool → ℝ) (alloc : Fin 2 → 
         transfer (typePath (ar1Transition εVal) hT2 r ε) = _
       rw [ar1Transition_typePath_zero, ar1Transition_typePath_one]
       norm_num
-      ring
-    dsimp only [linearEnv]
+    change ContinuousOn (fun z => contPayoff (linearEnv 2 (1 / 2 : ℝ) (ar1Transition εVal))
+        ⟨alloc, transfer⟩ ⟨0, hT2⟩ transfer
+        (contTypePath (ar1Transition εVal) ⟨0, hT2⟩ (fun _ => 0) z ε)
+        (contTypePath (ar1Transition εVal) ⟨0, hT2⟩ (fun _ => 0) r ε)) (Icc a b)
     rw [heq]
     have hc : Continuous (fun z : ℝ =>
         z * alloc 0 (typePath (ar1Transition εVal) hT2 r ε) +
@@ -3154,7 +3165,11 @@ noncomputable def ar1_contEnvelopeReg (εVal : Bool → ℝ) (alloc : Fin 2 → 
       exact (hproj.const_mul (1 / 2 : ℝ)).add_const _
   hu_diff_ae r _ := Eventually.of_forall fun ε z _ t _ => by
     dsimp only [linearEnv]
-    exact (hasDerivAt_id _).mul_const _
+    have hid : HasDerivAt (fun θt : ℝ => θt) 1
+        (contTypePath (ar1Transition εVal) ⟨0, hT2⟩ (fun _ => 0) z ε t) :=
+      hasDerivAt_id _
+    simpa only [one_mul] using
+      hid.mul_const (alloc t (contTypePath (ar1Transition εVal) ⟨0, hT2⟩ (fun _ => 0) r ε))
   hbound_le r _ := Eventually.of_forall fun ε z _ => by
     have hici : Finset.Ici (⟨0, hT2⟩ : Fin 2) = Finset.univ := by ext t; simp
     rw [hici, Fin.sum_univ_two]
@@ -3269,6 +3284,10 @@ lemma ar1_optimalMechIntegrability (εVal : Bool → ℝ) (alloc : Fin 2 → (Fi
           _ = (1 / 2 : ℝ) * |θ₁| + |εVal (ε 1)| := by
               rw [abs_mul, abs_of_nonneg (by norm_num)]
           _ ≤ (1 / 2 : ℝ) * B_θ + max E_bd 0 := by gcongr
+      have h_abs := abs_add_le
+        ((1 / 2 : ℝ) ^ (0 : ℕ) * (θ₁ * alloc 0 (typePath (ar1Transition εVal) hT2 θ₁ ε)))
+        ((1 / 2 : ℝ) ^ (1 : ℕ) * (((1 / 2 : ℝ) * θ₁ + εVal (ε 1)) *
+          alloc 1 (typePath (ar1Transition εVal) hT2 θ₁ ε)))
       calc
         |(1 / 2 : ℝ) ^ (0 : ℕ) * (θ₁ * alloc 0 (typePath (ar1Transition εVal) hT2 θ₁ ε)) +
             (1 / 2 : ℝ) ^ (1 : ℕ) * (((1 / 2 : ℝ) * θ₁ + εVal (ε 1)) *
@@ -3276,7 +3295,7 @@ lemma ar1_optimalMechIntegrability (εVal : Bool → ℝ) (alloc : Fin 2 → (Fi
             |θ₁ * alloc 0 (typePath (ar1Transition εVal) hT2 θ₁ ε)| +
               |(1 / 2 : ℝ) * (((1 / 2 : ℝ) * θ₁ + εVal (ε 1)) *
                 alloc 1 (typePath (ar1Transition εVal) hT2 θ₁ ε))| := by
-            simpa using abs_add_le _ _
+            simpa only [pow_zero, one_mul, pow_one] using h_abs
         _ ≤ |θ₁| * 1 + (1 / 2 : ℝ) * (((1 / 2 : ℝ) * B_θ + max E_bd 0) * 1) := by
             rw [abs_mul, abs_mul, abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)]
             gcongr
@@ -3356,13 +3375,22 @@ lemma ar1_optimalMechIntegrability (εVal : Bool → ℝ) (alloc : Fin 2 → (Fi
         have hirf1 : pathIRF (ar1Transition εVal) (typePath (ar1Transition εVal) hT2 θ₁ ε) ε ⟨0, hT2⟩ 1 = 1 / 2 :=
           (ar1Transition_pathIRF εVal _ ε 1).trans (by simp)
         rw [hirf0, hirf1]
-        simp [Fin.val_zero, Fin.val_one]
+        congr 1
+        norm_num
+        ring
       rw [heq]
       have hm_id : AEStronglyMeasurable (fun θ₁ : ℝ => θ₁) (volume.restrict (Ioc a b)) :=
         measurable_id.aestronglyMeasurable
-      have hm_a0 := (halloc_meas 0 ε).aestronglyMeasurable
-      have hm_a1 := (halloc_meas 1 ε).aestronglyMeasurable
-      have hm_f := hf_meas.aestronglyMeasurable
+      have hm_a0 : AEStronglyMeasurable
+          (fun θ₁ => alloc 0 (typePath (ar1Transition εVal) hT2 θ₁ ε))
+          (volume.restrict (Ioc a b)) :=
+        (halloc_meas 0 ε).aestronglyMeasurable
+      have hm_a1 : AEStronglyMeasurable
+          (fun θ₁ => alloc 1 (typePath (ar1Transition εVal) hT2 θ₁ ε))
+          (volume.restrict (Ioc a b)) :=
+        (halloc_meas 1 ε).aestronglyMeasurable
+      have hm_f : AEStronglyMeasurable f (volume.restrict (Ioc a b)) :=
+        hf_meas.aestronglyMeasurable
       have hm_t1 := ((hm_id.const_mul (1 / 2 : ℝ)).add_const (εVal (ε 1)))
       exact hm_f.mul
         (((hm_id.sub (hinv_meas.mul_const 1)).mul hm_a0).add
@@ -3441,12 +3469,24 @@ lemma ar1_optimalMechIntegrability (εVal : Bool → ℝ) (alloc : Fin 2 → (Fi
               |(1 / 2 : ℝ) * θ₁ + εVal (ε 1)| + |invHazardRate f a θ₁ * (1 / 2 : ℝ)| :=
             abs_sub _ _
           _ ≤ (|(1 / 2 : ℝ) * θ₁| + |εVal (ε 1)|) +
-                |invHazardRate f a θ₁| * (1 / 2 : ℝ) := by
-            rw [abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)]
+                (1 / 2 : ℝ) * |invHazardRate f a θ₁| := by
+            rw [abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2), mul_comm |invHazardRate f a θ₁| _]
             exact add_le_add (abs_add_le _ _) le_rfl
           _ ≤ ((1 / 2 : ℝ) * B_θ + max E_bd 0) + (1 / 2 : ℝ) * inv_bd := by
             rw [abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)]
             gcongr
+      have h_fact :
+          θ₁ * alloc 0 (typePath (ar1Transition εVal) hT2 θ₁ ε) -
+              invHazardRate f a θ₁ * alloc 0 (typePath (ar1Transition εVal) hT2 θ₁ ε) * 1 +
+            (1 / 2 : ℝ) * (((1 / 2 : ℝ) * θ₁ + εVal (ε 1)) *
+                alloc 1 (typePath (ar1Transition εVal) hT2 θ₁ ε) -
+              invHazardRate f a θ₁ * alloc 1 (typePath (ar1Transition εVal) hT2 θ₁ ε) * (1 / 2 : ℝ)) =
+          (θ₁ - invHazardRate f a θ₁ * 1) * alloc 0 (typePath (ar1Transition εVal) hT2 θ₁ ε) +
+            (1 / 2 : ℝ) * (((1 / 2 : ℝ) * θ₁ + εVal (ε 1) -
+              invHazardRate f a θ₁ * (1 / 2 : ℝ)) *
+              alloc 1 (typePath (ar1Transition εVal) hT2 θ₁ ε)) := by
+        ring
+      rw [h_fact]
       calc
         |(θ₁ - invHazardRate f a θ₁ * 1) * alloc 0 (typePath (ar1Transition εVal) hT2 θ₁ ε) +
             (1 / 2 : ℝ) * (((1 / 2 : ℝ) * θ₁ + εVal (ε 1) -
@@ -3625,12 +3665,16 @@ lemma ar1Reg_dynamicVirtualValue (θ₁ : ℝ) (ε : Fin 2 → Bool) (t : Fin 2)
     dynamicVirtualValue φ_reg f_reg 0 hT2 θ₁ ε t =
       if t.val = 0 then 2 * θ₁ - 2
       else (typePath φ_reg hT2 θ₁ ε 1 + (1 / 2 : ℝ) * θ₁ - 1) := by
-  dsimp only [dynamicVirtualValue]
-  rw [(f_reg_props).2.2.2.2.2 θ₁]
+  dsimp only [dynamicVirtualValue, invHazardRate, initSurvival]
+  rw [(f_reg_props).2.2.2.2.1 θ₁]
+  have hf_eq : f_reg θ₁ = 1 / 2 := rfl
+  rw [hf_eq]
   rcases fin2_eq t with rfl | rfl
   · have hirf0 : pathIRF φ_reg (typePath φ_reg hT2 θ₁ ε) ε ⟨0, hT2⟩ 0 = 1 :=
       (ar1Transition_pathIRF εValReg _ ε 0).trans (by simp)
-    rw [hirf0, ar1Transition_typePath_zero]
+    rw [hirf0]
+    dsimp only [φ_reg]
+    rw [ar1Transition_typePath_zero]
     simp; ring
   · have hirf1 : pathIRF φ_reg (typePath φ_reg hT2 θ₁ ε) ε ⟨0, hT2⟩ 1 = 1 / 2 :=
       (ar1Transition_pathIRF εValReg _ ε 1).trans (by simp)
@@ -3721,7 +3765,8 @@ theorem ar1Reg_theorem4_optimal :
     (ar1_contEnvelopeReg εValReg ar1RegAllocStar ar1RegAllocStar_01 _ (by norm_num))
     hintStar hopt
   refine ⟨hmain.1, hmain.2.1, fun mech hfeas reg hic hir hint => ?_⟩
-  simpa only [expectedProfit_zero_eq_expectedRevenue] using hmain.2.2 mech hfeas reg hic hir hint
+  simpa only [expectedProfit_zero_eq_expectedRevenue, ar1RegMechStar, φ_reg] using
+    hmain.2.2 mech hfeas reg hic hir hint
 
 lemma ar1Reg_nontrivial_and_shock_dependent :
     ar1RegAllocStar 1 (typePath φ_reg hT2 1 (fun _ => true)) ≠
@@ -3751,7 +3796,9 @@ lemma ar1Reg_nontrivial_and_shock_dependent :
       (ar1Transition_shockRecoverable εValReg 0 2)
       ar1Reg_theorem3_ic_ir.1
       hintStar.hsurp_int hintStar.hD_eps_int hintStar.hpay_int hintStar.hf_surp_int
-    rw [hrep, ar1Reg_theorem3_ic_ir.2, sub_zero]
+    have hir0 := ar1Reg_theorem3_ic_ir.2
+    dsimp only [ar1RegMechStar, φ_reg] at hrep hir0 ⊢
+    rw [hrep, hir0, sub_zero]
     dsimp only [totalDynamicVirtualSurplus]
     have hg_nonneg : ∀ θ₁ : ℝ,
         0 ≤ f_reg θ₁ * expectedDynamicVirtualSurplus (linearEnv 2 (1 / 2 : ℝ) φ_reg)
@@ -3760,16 +3807,16 @@ lemma ar1Reg_nontrivial_and_shock_dependent :
       refine mul_nonneg (by norm_num [f_reg]) ?_
       dsimp only [expectedDynamicVirtualSurplus]
       refine integral_nonneg fun ε => Finset.sum_nonneg fun t _ => ?_
-      refine mul_nonneg (by positivity) ?_
+      refine mul_nonneg (pow_nonneg (by dsimp only [linearEnv]; norm_num) _) ?_
       rw [periodDynamicVirtualSurplus_linearEnv, ar1Reg_dynamicVirtualValue]
       rcases fin2_eq t with rfl | rfl
-      · simp only [Fin.val_zero, ↓reduceIte, ar1RegAllocStar, φ_reg, ar1Transition_typePath_zero,
-          add_zero]
-        split_ifs with h <;> nlinarith
-      · simp only [Fin.val_one, Nat.one_ne_zero, ↓reduceIte, ar1RegAllocStar, φ_reg,
+      · simp only [Fin.val_zero, ↓reduceIte, ar1RegAllocStar, φ_reg, linearEnv,
           ar1Transition_typePath_zero, add_zero]
         split_ifs with h <;> nlinarith
-    have hg_pos : ∀ θ₁ ∈ Ioc (1 : ℝ) 2,
+      · simp only [Fin.val_one, Nat.one_ne_zero, ↓reduceIte, ar1RegAllocStar, φ_reg, linearEnv,
+          ar1Transition_typePath_zero, add_zero]
+        split_ifs with h <;> nlinarith
+    have hg_pos : ∀ θ₁ ∈ Ioc (3 / 2 : ℝ) 2,
         (1 / 4 : ℝ) ≤ f_reg θ₁ * expectedDynamicVirtualSurplus (linearEnv 2 (1 / 2 : ℝ) φ_reg)
           (fun _ _ _ => 0) f_reg 0 (Measure.pi νAR1) hT2 ar1RegAllocStar θ₁ := by
       intro θ₁ hθ₁
@@ -3791,116 +3838,80 @@ lemma ar1Reg_nontrivial_and_shock_dependent :
           expectedDynamicVirtualSurplus (linearEnv 2 (1 / 2 : ℝ) φ_reg)
             (fun _ _ _ => 0) f_reg 0 (Measure.pi νAR1) hT2 ar1RegAllocStar θ₁ := by
         dsimp only [expectedDynamicVirtualSurplus]
-        have h1_path : ∀ ε : Fin 2 → Bool, ε 1 = true →
-            (5 / 4 : ℝ) * (θ₁ - 1) ≤
-              pathDynamicVirtualSurplus (linearEnv 2 (1 / 2 : ℝ) φ_reg) (fun _ _ _ => 0)
-                f_reg 0 hT2 ar1RegAllocStar θ₁ ε := by
-          intro ε he
-          dsimp only [pathDynamicVirtualSurplus]
-          rw [Fin.sum_univ_two, periodDynamicVirtualSurplus_linearEnv,
-            periodDynamicVirtualSurplus_linearEnv, ar1Reg_dynamicVirtualValue,
-            ar1Reg_dynamicVirtualValue]
-          simp only [Fin.val_zero, Fin.val_one, pow_zero, one_mul, pow_one, add_zero, ↓reduceIte,
-            Nat.one_ne_zero]
-          have h1eq : ar1RegAllocStar 1 (typePath φ_reg hT2 θ₁ ε) = 1 := by
-            simp only [ar1RegAllocStar, φ_reg, Fin.val_one, Nat.one_ne_zero, ↓reduceIte,
-              ar1Transition_typePath_zero, ar1Transition_typePath_one, he, εValReg]
-            split_ifs with h
-            · rfl
-            · exfalso; apply h; linarith [hθ₁.1]
-          have h0eq : ar1RegAllocStar 0 (typePath φ_reg hT2 θ₁ ε) = 1 := by
-            simp only [ar1RegAllocStar, φ_reg, Fin.val_zero, ↓reduceIte,
-              ar1Transition_typePath_zero]
-            split_ifs with h
-            · rfl
-            · exfalso; apply h; linarith [hθ₁.1]
-          rw [h0eq, h1eq, ar1Transition_typePath_one, he]
-          norm_num [εValReg]
-          linarith [hθ₁.1]
-        have h_nonneg_p : ∀ ε : Fin 2 → Bool, (0 : ℝ) ≤
-            pathDynamicVirtualSurplus (linearEnv 2 (1 / 2 : ℝ) φ_reg) (fun _ _ _ => 0)
-              f_reg 0 hT2 ar1RegAllocStar θ₁ ε := by
-          intro ε
-          dsimp only [pathDynamicVirtualSurplus]
-          rw [Fin.sum_univ_two, periodDynamicVirtualSurplus_linearEnv,
-            periodDynamicVirtualSurplus_linearEnv, ar1Reg_dynamicVirtualValue,
-            ar1Reg_dynamicVirtualValue]
-          simp only [Fin.val_zero, Fin.val_one, pow_zero, one_mul, pow_one, add_zero, ↓reduceIte,
-            Nat.one_ne_zero]
-          have := hterm0 ε
-          have := hterm1 ε
-          linarith [hθ₁.1]
-        have htt_ge : (2 * θ₁ - 2 : ℝ) + (1 / 2 : ℝ) * 0 ≤
+        have htt_ge : (2 * θ₁ - 2 : ℝ) ≤
             pathDynamicVirtualSurplus (linearEnv 2 (1 / 2 : ℝ) φ_reg) (fun _ _ _ => 0)
               f_reg 0 hT2 ar1RegAllocStar θ₁ (fin2BoolEquiv.symm (true, false)) := by
           dsimp only [pathDynamicVirtualSurplus]
           rw [Fin.sum_univ_two, periodDynamicVirtualSurplus_linearEnv,
             periodDynamicVirtualSurplus_linearEnv, ar1Reg_dynamicVirtualValue,
             ar1Reg_dynamicVirtualValue]
+          dsimp only [linearEnv]
           simp only [Fin.val_zero, Fin.val_one, pow_zero, one_mul, pow_one, add_zero, ↓reduceIte,
             Nat.one_ne_zero]
           linarith [hterm0 (fin2BoolEquiv.symm (true, false)),
             hterm1 (fin2BoolEquiv.symm (true, false))]
-        have hff_ge : (2 * θ₁ - 2 : ℝ) + (1 / 2 : ℝ) * 0 ≤
+        have hff_ge : (2 * θ₁ - 2 : ℝ) ≤
             pathDynamicVirtualSurplus (linearEnv 2 (1 / 2 : ℝ) φ_reg) (fun _ _ _ => 0)
               f_reg 0 hT2 ar1RegAllocStar θ₁ (fin2BoolEquiv.symm (false, false)) := by
           dsimp only [pathDynamicVirtualSurplus]
           rw [Fin.sum_univ_two, periodDynamicVirtualSurplus_linearEnv,
             periodDynamicVirtualSurplus_linearEnv, ar1Reg_dynamicVirtualValue,
             ar1Reg_dynamicVirtualValue]
+          dsimp only [linearEnv]
           simp only [Fin.val_zero, Fin.val_one, pow_zero, one_mul, pow_one, add_zero, ↓reduceIte,
             Nat.one_ne_zero]
           linarith [hterm0 (fin2BoolEquiv.symm (false, false)),
             hterm1 (fin2BoolEquiv.symm (false, false))]
-        have h2_ge := h1_path (fin2BoolEquiv.symm (true, true)) rfl
-        have h3_ge := h1_path (fin2BoolEquiv.symm (false, true)) rfl
-        rw [ar1_integral_eval]
-        have hp_all := fun ε => h_nonneg_p ε
-        have htt' := hterm0 (fin2BoolEquiv.symm (true, true))
-        have htt1 := hterm1 (fin2BoolEquiv.symm (true, true))
         have h_pos_tt : (2 * θ₁ - 2 : ℝ) ≤ pathDynamicVirtualSurplus (linearEnv 2 (1 / 2 : ℝ) φ_reg)
             (fun _ _ _ => 0) f_reg 0 hT2 ar1RegAllocStar θ₁ (fin2BoolEquiv.symm (true, true)) := by
           dsimp only [pathDynamicVirtualSurplus]
           rw [Fin.sum_univ_two, periodDynamicVirtualSurplus_linearEnv,
             periodDynamicVirtualSurplus_linearEnv, ar1Reg_dynamicVirtualValue,
             ar1Reg_dynamicVirtualValue]
+          dsimp only [linearEnv]
           simp only [Fin.val_zero, Fin.val_one, pow_zero, one_mul, pow_one, add_zero, ↓reduceIte,
             Nat.one_ne_zero]
-          linarith
+          linarith [hterm0 (fin2BoolEquiv.symm (true, true)),
+            hterm1 (fin2BoolEquiv.symm (true, true))]
         have h_pos_ft : (2 * θ₁ - 2 : ℝ) ≤ pathDynamicVirtualSurplus (linearEnv 2 (1 / 2 : ℝ) φ_reg)
             (fun _ _ _ => 0) f_reg 0 hT2 ar1RegAllocStar θ₁ (fin2BoolEquiv.symm (false, true)) := by
           dsimp only [pathDynamicVirtualSurplus]
           rw [Fin.sum_univ_two, periodDynamicVirtualSurplus_linearEnv,
             periodDynamicVirtualSurplus_linearEnv, ar1Reg_dynamicVirtualValue,
             ar1Reg_dynamicVirtualValue]
+          dsimp only [linearEnv]
           simp only [Fin.val_zero, Fin.val_one, pow_zero, one_mul, pow_one, add_zero, ↓reduceIte,
             Nat.one_ne_zero]
           linarith [hterm0 (fin2BoolEquiv.symm (false, true)),
             hterm1 (fin2BoolEquiv.symm (false, true))]
-        nlinarith [hθ₁.1]
+        rw [ar1_integral_eval]
+        linarith [hθ₁.1]
       dsimp only [f_reg]
       nlinarith
     let g := fun θ₁ => f_reg θ₁ * expectedDynamicVirtualSurplus (linearEnv 2 (1 / 2 : ℝ) φ_reg)
       (fun _ _ _ => 0) f_reg 0 (Measure.pi νAR1) hT2 ar1RegAllocStar θ₁
     have hint_g : IntervalIntegrable g volume 0 2 := hintStar.hf_vs_int
-    have hint_g01 : IntervalIntegrable g volume 0 1 := hint_g.mono_set (by
-      rw [uIcc_of_le (by norm_num : (0 : ℝ) ≤ 2), uIcc_of_le (by norm_num : (0 : ℝ) ≤ 1)]
+    have hint_g032 : IntervalIntegrable g volume 0 (3 / 2) := hint_g.mono_set (by
+      rw [uIcc_of_le (by norm_num : (0 : ℝ) ≤ 2), uIcc_of_le (by norm_num : (0 : ℝ) ≤ 3 / 2)]
       exact Icc_subset_Icc_right (by norm_num))
-    have hint_g12 : IntervalIntegrable g volume 1 2 := hint_g.mono_set (by
-      rw [uIcc_of_le (by norm_num : (0 : ℝ) ≤ 2), uIcc_of_le (by norm_num : (1 : ℝ) ≤ 2)]
+    have hint_g322 : IntervalIntegrable g volume (3 / 2) 2 := hint_g.mono_set (by
+      rw [uIcc_of_le (by norm_num : (0 : ℝ) ≤ 2), uIcc_of_le (by norm_num : (3 / 2 : ℝ) ≤ 2)]
       exact Icc_subset_Icc_left (by norm_num))
-    have hsplit : (∫ θ₁ in (0 : ℝ)..2, g θ₁) = (∫ θ₁ in (0 : ℝ)..1, g θ₁) + ∫ θ₁ in (1 : ℝ)..2, g θ₁ :=
-      (intervalIntegral.integral_add_adjacent_intervals hint_g01 hint_g12).symm
-    have h01 : 0 ≤ ∫ θ₁ in (0 : ℝ)..1, g θ₁ :=
+    have hsplit : (∫ θ₁ in (0 : ℝ)..2, g θ₁) =
+        (∫ θ₁ in (0 : ℝ)..(3 / 2), g θ₁) + ∫ θ₁ in (3 / 2)..2, g θ₁ :=
+      (intervalIntegral.integral_add_adjacent_intervals hint_g032 hint_g322).symm
+    have h032 : 0 ≤ ∫ θ₁ in (0 : ℝ)..(3 / 2), g θ₁ :=
       intervalIntegral.integral_nonneg (by norm_num) fun θ₁ _ => hg_nonneg θ₁
-    have h12 : (1 / 4 : ℝ) ≤ ∫ θ₁ in (1 : ℝ)..2, g θ₁ := by
-      have hc12 : ∫ (_ : ℝ) in (1 : ℝ)..2, (1 / 4 : ℝ) = 1 / 4 := by
+    have h322 : (1 / 8 : ℝ) ≤ ∫ θ₁ in (3 / 2)..2, g θ₁ := by
+      have hc32 : ∫ (_ : ℝ) in (3 / 2 : ℝ)..2, (1 / 4 : ℝ) = 1 / 8 := by
         rw [intervalIntegral.integral_const, smul_eq_mul]; norm_num
-      rw [← hc12]
-      refine intervalIntegral.integral_mono_ae_restrict (by norm_num) intervalIntegrable_const hint_g12 ?_
-      rw [EventuallyLE, ae_restrict_iff' measurableSet_Ioc]
-      exact Eventually.of_forall fun θ₁ hθ₁ => hg_pos θ₁ hθ₁
-    linarith
+      rw [← hc32]
+      refine intervalIntegral.integral_mono_ae_restrict (by norm_num) intervalIntegrable_const hint_g322 ?_
+      rw [EventuallyLE, ae_restrict_iff' measurableSet_Icc]
+      filter_upwards [show ∀ᵐ θ₁ : ℝ, θ₁ ≠ 3 / 2 by simp [ae_iff, measure_singleton]] with θ₁ hne hθ₁
+      exact hg_pos θ₁ ⟨lt_of_le_of_ne hθ₁.1 hne.symm, hθ₁.2⟩
+    have h_goal : 0 < ∫ θ₁ in (0 : ℝ)..2, g θ₁ := by linarith
+    exact h_goal
 
 end RegularAR1Witness
 
@@ -4250,14 +4261,15 @@ lemma convexMinorant01_H_irr_eq {q : ℝ} (hq : q ∈ Icc (0 : ℝ) 1) :
     refine ⟨convexOn_G_cand, fun u hu => ?_⟩
     rw [cumWeighted_f_irr_eq hu]
     exact G_cand_le_H_irr u
-  refine le_antisymm ?_ (le_convexMinorant01 hLip hq hG_mem)
-  refine convexMinorant01_le_of_forall hLip hq fun g hg => ?_
+  refine le_antisymm ?_ (le_convexMinorant01 hG_mem hq)
+  refine csSup_le ((minorantFamily_nonempty hLip).image _) ?_
+  rintro _ ⟨g, hg, rfl⟩
   rcases le_or_gt q (1 / 4) with h1 | h1
   · have hgu : g q ≤ cumWeighted f_irr (myersonVirtualValue f_irr 0) 0 (7 / 2) q := hg.2 q hq
     rw [cumWeighted_f_irr_eq hq] at hgu
     have hH : H_irr q = G_cand q := by
-      have h12 : q ≤ 1 / 2 := by linarith
-      simp [H_irr, G_cand, h1, h12]
+      dsimp only [H_irr, G_cand]
+      split_ifs <;> first | rfl | linarith
     linarith
   · rcases le_or_gt q (5 / 8) with h2 | h2
     · have h14_mem : (1 / 4 : ℝ) ∈ Icc (0 : ℝ) 1 := by norm_num
@@ -4291,9 +4303,8 @@ lemma convexMinorant01_H_irr_eq {q : ℝ} (hq : q ∈ Icc (0 : ℝ) 1) :
     · have hgu : g q ≤ cumWeighted f_irr (myersonVirtualValue f_irr 0) 0 (7 / 2) q := hg.2 q hq
       rw [cumWeighted_f_irr_eq hq] at hgu
       have hH : H_irr q = G_cand q := by
-        have hn12 : ¬ q ≤ 1 / 2 := by linarith
-        have hn14 : ¬ q ≤ 1 / 4 := by linarith
-        simp [H_irr, G_cand, hn12, hn14, not_le_of_gt h2]
+        dsimp only [H_irr, G_cand]
+        split_ifs <;> first | rfl | linarith
       linarith
 
 lemma derivWithin_Ioi_eq_of_Ico {f g : ℝ → ℝ} {q r c : ℝ} (hqr : q < r)
@@ -4315,8 +4326,8 @@ lemma ironedVirtualValue0_irr_eq (θ₁ : ℝ) (hθ₁ : θ₁ ∈ Icc (0 : ℝ)
   dsimp only [ironedVirtualValue0, ironedFn, ironedDeriv01, M_irr]
   refine ⟨fun h0 => ?_, fun hgt0 hlt2 => ?_, fun hge2 hlt72 => ?_, fun h72 => ?_⟩
   · subst h0
-    simp
-    norm_num
+    simp only [initCDF_self, le_rfl, ↓reduceIte]
+    rfl
   · rcases lt_or_ge θ₁ (1 / 2) with h12 | h12
     · have hF_val : initCDF f_irr 0 θ₁ = θ₁ / 2 :=
         initCDF_f_irr_0_1 ⟨hgt0.le, by linarith⟩
@@ -4333,11 +4344,13 @@ lemma ironedVirtualValue0_irr_eq (θ₁ : ℝ) (hθ₁ : θ₁ ∈ Icc (0 : ℝ)
         (fun u hu => by
           have hu01 : u ∈ Icc (0 : ℝ) 1 := ⟨by linarith [hF_oo.1, hu.1], by linarith [hu.2]⟩
           rw [convexMinorant01_H_irr_eq hu01]
-          simp [G_cand, hu.2.le])
+          dsimp only [G_cand]
+          split_ifs <;> first | rfl | (simp only [not_le] at *; linarith [hu.1, hu.2]))
         (by
           have h_id := hasDerivAt_id (θ₁ / 2)
           convert ((h_id.mul h_id).const_mul (2 : ℝ)).sub (h_id.const_mul (2 : ℝ)) using 1
-          ring)
+          · ext u; dsimp; ring
+          · dsimp; ring)
       rw [hd]
       linarith
     · have hF_ge : 1 / 4 ≤ initCDF f_irr 0 θ₁ := by
@@ -4360,8 +4373,8 @@ lemma ironedVirtualValue0_irr_eq (θ₁ : ℝ) (hθ₁ : θ₁ ∈ Icc (0 : ℝ)
           rw [convexMinorant01_H_irr_eq hu01]
           rcases eq_or_lt_of_le (show 1 / 4 ≤ u by linarith [hF_ge, hu.1]) with rfl | hgt14
           · norm_num [G_cand]
-          · have hnu : ¬ (u ≤ 1 / 4) := not_le_of_gt hgt14
-            simp [G_cand, hnu, hu.2.le])
+          · dsimp only [G_cand]
+            split_ifs <;> first | rfl | (simp only [not_le] at *; linarith [hu.1, hu.2]))
         (by
           have h_id := hasDerivAt_id (initCDF f_irr 0 θ₁)
           simpa using (h_id.neg).sub_const (1 / 8 : ℝ))
@@ -4382,9 +4395,8 @@ lemma ironedVirtualValue0_irr_eq (θ₁ : ℝ) (hθ₁ : θ₁ ∈ Icc (0 : ℝ)
         rw [convexMinorant01_H_irr_eq hu01]
         rcases eq_or_lt_of_le (show 5 / 8 ≤ u by linarith [hu.1]) with rfl | hgt58
         · norm_num [G_cand]
-        · have hn14 : ¬ (u ≤ 1 / 4) := not_le_of_gt (by linarith)
-          have hn58 : ¬ (u ≤ 5 / 8) := not_le_of_gt hgt58
-          simp [G_cand, hn14, hn58])
+        · dsimp only [G_cand]
+          split_ifs <;> first | rfl | linarith)
       (by
         have h_sub : HasDerivAt (fun u : ℝ => u - 5 / 8) 1 ((2 * θ₁ + 1) / 8) := by
           simpa using (hasDerivAt_id ((2 * θ₁ + 1) / 8)).sub_const (5 / 8 : ℝ)
@@ -4401,7 +4413,8 @@ lemma ironedVirtualValue0_irr_eq (θ₁ : ℝ) (hθ₁ : θ₁ ∈ Icc (0 : ℝ)
     have hF1 : initCDF f_irr 0 (7 / 2) = 1 :=
       (initCDF_f_irr_2_7_2 (right_mem_Icc.mpr (by norm_num : (2 : ℝ) ≤ 7 / 2))).trans (by norm_num)
     rw [hF1]
-    simp
+    simp only [show ¬ ((1 : ℝ) ≤ 0) by norm_num, le_rfl, ↓reduceIte]
+    rfl
 
 lemma ar1IrregAllocStar_causal : CausalAlloc ar1IrregAllocStar := by
   intro t θ θ' h
@@ -4447,10 +4460,10 @@ lemma ar1IrregAllocStar_meas :
       ext θ₁
       simp only [ar1IrregAllocStar, φ_irr, Fin.val_one, Nat.one_ne_zero, ↓reduceIte,
         ar1Transition_typePath_zero, ar1Transition_typePath_one, max_le_iff]
-      split_ifs with h1 h2
+      split_ifs with h1 h2 h3
       · rfl
       · exfalso; apply h2; exact ⟨h1.1, by linarith [h1.2]⟩
-      · exfalso; apply h1; exact ⟨h2.1, by linarith [h2.2]⟩
+      · exfalso; apply h1; exact ⟨h3.1, by linarith [h3.2]⟩
       · rfl
     rw [heq]
     exact Measurable.ite (measurableSet_le measurable_const measurable_id) measurable_const measurable_const
@@ -4514,15 +4527,14 @@ lemma ar1Irreg_flatOnPooled :
     have heq : G_cand (initCDF f_irr 0 θ₀) = H_irr (initCDF f_irr 0 θ₀) := by
       rcases eq_or_lt_of_le hF_ge58 with heq58 | hgt58
       · rw [← heq58]; norm_num [G_cand, H_irr]
-      · have hn14 : ¬ (initCDF f_irr 0 θ₀ ≤ 1 / 4) := by linarith
-        have hn12 : ¬ (initCDF f_irr 0 θ₀ ≤ 1 / 2) := by linarith
-        simp [G_cand, H_irr, hn14, hn12, not_le_of_gt hgt58]
+      · dsimp only [G_cand, H_irr]
+        split_ifs <;> first | rfl | linarith
     linarith
   let δ_flat : ℝ := 2 - θ₀
   have hδ_pos : 0 < δ_flat := by linarith
   refine ⟨δ_flat, hδ_pos, 0, fun θ hθ => ?_⟩
   have hθ_lt2 : θ < 2 := by dsimp only [δ_flat] at hθ; linarith [hθ.1.2]
-  dsimp only [dynamicEnvelopeIntegrand, linearEnv]
+  dsimp only [dynamicEnvelopeIntegrand, linearEnv, ar1IrregMechStar]
   have hzero : ∀ ε : Fin 2 → Bool,
       (∑ t : Fin 2, (1 / 2 : ℝ) ^ (t : ℕ) *
         ar1IrregAllocStar t (typePath φ_irr hT2 θ ε) *
@@ -4549,24 +4561,30 @@ lemma ar1Irreg_ironed_opt (θ₁ : ℝ) (hθ₁ : θ₁ ∈ Icc (0 : ℝ) (7 / 2
   rcases fin2_eq t with rfl | rfl
   · have hirf0 : pathIRF φ_irr (typePath φ_irr hT2 θ₁ ε) ε ⟨0, hT2⟩ 0 = 1 :=
       (ar1Transition_pathIRF εValIrr _ ε 0).trans (by simp)
-    rw [hirf0, ar1Transition_typePath_zero, mul_one]
-    simp only [ar1IrregAllocStar, φ_irr, Fin.val_zero, ↓reduceIte, ar1Transition_typePath_zero]
+    rw [hirf0]
+    dsimp only [φ_irr]
+    rw [ar1Transition_typePath_zero, mul_one]
+    simp only [ar1IrregAllocStar, Fin.val_zero, ↓reduceIte, ar1Transition_typePath_zero]
     have hsimp : θ₁ - (θ₁ - ironedVirtualValue0 f_irr 0 (7 / 2) M_irr θ₁) =
         ironedVirtualValue0 f_irr 0 (7 / 2) M_irr θ₁ := by ring
     rw [hsimp]
     rcases lt_or_ge θ₁ 2 with hlt2 | hge2
-    · rw [if_neg (not_le_of_gt hlt2), mul_zero]
-      have hneg : ironedVirtualValue0 f_irr 0 (7 / 2) M_irr θ₁ ≤ 0 := by
-        rcases eq_or_lt_of_le hθ₁.1 with rfl | hgt0
-        · rw [hv.1 rfl]; norm_num
-        · linarith [hv.2.1 hgt0 hlt2]
-      exact mul_nonpos_of_nonpos_of_nonneg hneg hx.1
-    · rw [if_pos hge2, mul_one]
-      have hpos : 0 ≤ ironedVirtualValue0 f_irr 0 (7 / 2) M_irr θ₁ := by
-        rcases eq_or_lt_of_le hθ₁.2 with h72 | hlt72
-        · rw [hv.2.2.2 h72]; norm_num
-        · rw [hv.2.2.1 hge2 hlt72]; linarith
-      exact mul_le_mul_of_nonneg_left hx.2 hpos
+    · split_ifs with h
+      · exfalso; linarith
+      · rw [mul_zero]
+        have hneg : ironedVirtualValue0 f_irr 0 (7 / 2) M_irr θ₁ ≤ 0 := by
+          rcases eq_or_lt_of_le hθ₁.1 with rfl | hgt0
+          · rw [hv.1 rfl]; norm_num
+          · linarith [hv.2.1 hgt0 hlt2]
+        exact mul_nonpos_of_nonpos_of_nonneg hneg hx.1
+    · split_ifs with h
+      · rw [mul_one]
+        have hpos : 0 ≤ ironedVirtualValue0 f_irr 0 (7 / 2) M_irr θ₁ := by
+          rcases eq_or_lt_of_le hθ₁.2 with h72 | hlt72
+          · rw [hv.2.2.2 h72]; norm_num
+          · rw [hv.2.2.1 hge2 hlt72]; linarith
+        simpa only [mul_one] using mul_le_mul_of_nonneg_left hx.2 hpos
+      · exfalso; exact h hge2
   · have hirf1 : pathIRF φ_irr (typePath φ_irr hT2 θ₁ ε) ε ⟨0, hT2⟩ 1 = 1 / 2 :=
       (ar1Transition_pathIRF εValIrr _ ε 1).trans (by simp)
     rw [hirf1]
@@ -4597,12 +4615,15 @@ lemma ar1Irreg_ironed_opt (θ₁ : ℝ) (hθ₁ : θ₁ ∈ Icc (0 : ℝ) (7 / 2
         have ha1 : ar1IrregAllocStar 1 (typePath φ_irr hT2 (7 / 2) ε) = 1 := by
           simp only [ar1IrregAllocStar, φ_irr, Fin.val_one, Nat.one_ne_zero, ↓reduceIte,
             ar1Transition_typePath_zero, ar1Transition_typePath_one]
-          rw [if_pos ⟨by norm_num, by linarith⟩]
+          split_ifs with h
+          · rfl
+          · exfalso; exact h ⟨by norm_num, by linarith⟩
         rw [ha1, mul_one]
-        exact mul_le_mul_of_nonneg_left hx.2 hpos
+        simpa only [mul_one] using mul_le_mul_of_nonneg_left hx.2 hpos
       · have h_eq_t1 : εValIrr (ε 1) +
             ironedVirtualValue0 f_irr 0 (7 / 2) M_irr θ₁ / 2 =
             typePath φ_irr hT2 θ₁ ε 1 + (1 / 2 : ℝ) * θ₁ - 7 / 4 := by
+          dsimp only [φ_irr]
           rw [hv.2.2.1 hge2 hlt72, ar1Transition_typePath_one]; ring
         rw [h_eq_t1]
         simp only [ar1IrregAllocStar, φ_irr, Fin.val_one, Nat.one_ne_zero, ↓reduceIte,
@@ -4638,7 +4659,7 @@ theorem ar1Irreg_theorem4_optimal :
     (ar1_contEnvelopeReg εValIrr ar1IrregAllocStar ar1IrregAllocStar_01 _ (by norm_num))
     ar1Irreg_theorem3_ic_ir.1 ar1Irreg_theorem3_ic_ir.2 hintStar ar1Irreg_flatOnPooled
     ar1Irreg_ironed_opt hfeas reg hic hir hint
-  simpa only [expectedProfit_zero_eq_expectedRevenue] using hmain
+  simpa only [expectedProfit_zero_eq_expectedRevenue, ar1IrregMechStar, φ_irr] using hmain
 
 lemma ar1Irreg_pooling_shock_revenue :
     convexMinorant01 (cumWeighted f_irr (myersonVirtualValue f_irr 0) 0 (7 / 2)) (initCDF f_irr 0 1) <
@@ -4693,7 +4714,7 @@ lemma ar1Irreg_pooling_shock_revenue :
         totalIronedDynamicVirtualSurplus (1 / 2 : ℝ) φ_irr (fun _ _ _ => 0) f_irr 0 (7 / 2)
           M_irr (Measure.pi νAR1) hT2 ar1IrregAllocStar := by
       have hir0 := ar1Irreg_theorem3_ic_ir.2
-      dsimp only [ironedVirtualValue0] at hdiff
+      dsimp only [ironedVirtualValue0, φ_irr, ar1IrregMechStar] at hrep hdiff heq_iron hir0 ⊢
       rw [← expectedProfit_zero_eq_expectedRevenue]
       linarith
     rw [hrev_eq]
@@ -4707,8 +4728,7 @@ lemma ar1Irreg_pooling_shock_revenue :
       refine integral_nonneg fun ε => Finset.sum_nonneg fun t _ => ?_
       refine mul_nonneg (by positivity) ?_
       have h0 := ar1Irreg_ironed_opt θ₁ hθ₁ ε t 0 (by norm_num)
-      dsimp only [ironedPeriodDynamicVirtualSurplus] at h0
-      simpa using h0
+      simpa [ironedPeriodDynamicVirtualSurplus] using h0
     have hg_pos : ∀ θ₁ ∈ Ioc (2 : ℝ) (7 / 2), (1 / 8 : ℝ) ≤ g θ₁ := by
       intro θ₁ hθ₁
       have hθ₁_icc : θ₁ ∈ Icc (0 : ℝ) (7 / 2) := ⟨by linarith [hθ₁.1], hθ₁.2⟩
@@ -4723,9 +4743,11 @@ lemma ar1Irreg_pooling_shock_revenue :
           dsimp only [ironedPeriodDynamicVirtualSurplus, ironedDynamicVirtualValue]
           have hirf0 : pathIRF φ_irr (typePath φ_irr hT2 θ₁ ε) ε ⟨0, hT2⟩ 0 = 1 :=
             (ar1Transition_pathIRF εValIrr _ ε 0).trans (by simp)
-          rw [hirf0, ar1Transition_typePath_zero, mul_one]
-          have ha0 : ar1IrregAllocStar 0 (typePath φ_irr hT2 θ₁ ε) = 1 := by
-            simp [ar1IrregAllocStar, φ_irr, ar1Transition_typePath_zero, hθ₁.1.le]
+          rw [hirf0]
+          dsimp only [φ_irr]
+          rw [ar1Transition_typePath_zero, mul_one]
+          have ha0 : ar1IrregAllocStar 0 (typePath (ar1Transition εValIrr) hT2 θ₁ ε) = 1 := by
+            simp [ar1IrregAllocStar, ar1Transition_typePath_zero, hθ₁.1.le]
           rw [ha0, mul_one, add_zero]
           have hsimp : θ₁ - (θ₁ - ironedVirtualValue0 f_irr 0 (7 / 2) M_irr θ₁) =
               ironedVirtualValue0 f_irr 0 (7 / 2) M_irr θ₁ := by ring
@@ -4736,16 +4758,18 @@ lemma ar1Irreg_pooling_shock_revenue :
         have h1_val : 0 ≤ ironedPeriodDynamicVirtualSurplus (1 / 2 : ℝ) φ_irr (fun _ _ _ => 0) f_irr
             0 (7 / 2) M_irr hT2 θ₁ ε 1 (ar1IrregAllocStar 1 (typePath φ_irr hT2 θ₁ ε)) := by
           have h0 := ar1Irreg_ironed_opt θ₁ hθ₁_icc ε 1 0 (by norm_num)
-          dsimp only [ironedPeriodDynamicVirtualSurplus] at h0
-          simpa using h0
+          simpa [ironedPeriodDynamicVirtualSurplus] using h0
         simp only [Fin.val_zero, Fin.val_one, pow_zero, one_mul, pow_one]
         linarith
       have hexp_ge : (1 / 2 : ℝ) ≤
           ironedExpectedDynamicVirtualSurplus (1 / 2 : ℝ) φ_irr (fun _ _ _ => 0) f_irr 0 (7 / 2)
             M_irr (Measure.pi νAR1) hT2 ar1IrregAllocStar θ₁ := by
         dsimp only [ironedExpectedDynamicVirtualSurplus]
-        have h2 := integral_mono (integrable_const (1 / 2 : ℝ)) Integrable.of_finite h_all
-        simpa using h2
+        rw [ar1_integral_eval]
+        linarith [h_all (fin2BoolEquiv.symm (true, true)),
+          h_all (fin2BoolEquiv.symm (true, false)),
+          h_all (fin2BoolEquiv.symm (false, true)),
+          h_all (fin2BoolEquiv.symm (false, false))]
       have hf_ge : (1 / 4 : ℝ) = f_irr θ₁ := by
         simp [f_irr, not_le_of_gt (by linarith [hθ₁.1] : 1 < θ₁), not_le_of_gt hθ₁.1]
       dsimp only [g]
@@ -4768,8 +4792,9 @@ lemma ar1Irreg_pooling_shock_revenue :
         rw [intervalIntegral.integral_const, smul_eq_mul]; norm_num
       rw [← hc2]
       refine intervalIntegral.integral_mono_ae_restrict (by norm_num) intervalIntegrable_const hint_g272 ?_
-      rw [EventuallyLE, ae_restrict_iff' measurableSet_Ioc]
-      exact Eventually.of_forall fun θ₁ hθ₁ => hg_pos θ₁ hθ₁
+      rw [EventuallyLE, ae_restrict_iff' measurableSet_Icc]
+      filter_upwards [show ∀ᵐ θ₁ : ℝ, θ₁ ≠ 2 by simp [ae_iff, measure_singleton]] with θ₁ hne hθ₁
+      exact hg_pos θ₁ ⟨lt_of_le_of_ne hθ₁.1 hne.symm, hθ₁.2⟩
     linarith
 
 end IrregularAR1Witness

@@ -1,17 +1,55 @@
-# Dynamic Mechanism Design: A Myersonian Approach
+# Dynamic Mechanism Design: A Myersonian Approach (Lean 4 Formalization)
 
-> **Status**: Planned / Starting formalization this week (initial scaffolding only; proofs not yet started).
+[![Lean Action CI](https://github.com/id5463/pavan-segal-toikka-2014-dynamic-mechanism/actions/workflows/lean_action_ci.yml/badge.svg)](https://github.com/id5463/pavan-segal-toikka-2014-dynamic-mechanism/actions/workflows/lean_action_ci.yml)
 
-- **Authors**: Alessandro Pavan, Ilya Segal, Juuso Toikka (2014)
-- **Venue / IDs**: Econometrica, 82(2): 601–653 | DOI: 10.3982/ECTA10269
+Lean 4 / Mathlib (`v4.34.0`) formalization of Theorems 1–4, Impulse Response Functions, dynamic virtual surplus, dynamic ironing, and concrete AR(1) regular/irregular witnesses from:
 
-## Summary
-Extends Myerson (1981) to general non-Markovian dynamic stochastic environments using Impulse Response Functions (IRFs) to derive dynamic envelope theorems, revenue equivalence, integral monotonicity for dynamic IC, and optimal dynamic virtual surplus.
+> Alessandro Pavan, Ilya Segal, and Juuso Toikka (2014). *Dynamic Mechanism Design: A Myersonian Approach*. **Econometrica**, 82(2): 601–653. DOI: `10.3982/ECTA10269`.
 
-## Target Theorems (Formalization Roadmap)
-- [ ] Theorem 1 (Dynamic Envelope Theorem & Revenue Equivalence via IRF)
-- [ ] Theorem 2-3 (Necessary & Sufficient Conditions for Dynamic IC: Average Monotonicity)
-- [ ] Theorem 4 (Optimal Dynamic Mechanism & Dynamic Ironing)
+## Module Overview
 
-## Mathlib4 Prerequisites & Gaps
-Mathlib.Probability.Kernel.Composition, MeasureTheory.Integral.Prod, AbsolutelyContinuousFun; Missing: Milgrom-Segal (2002) General Envelope Theorem, IRF Pathwise Differentiation & Fubini Interchange.
+- [`PavanSegalToikkaDynamicMechanism.lean`](PavanSegalToikkaDynamicMechanism.lean) — Root library module importing all formalization components.
+- [`PavanSegalToikkaDynamicMechanism/Envelope.lean`](PavanSegalToikkaDynamicMechanism/Envelope.lean) — Self-contained formalization of the Milgrom–Segal (2002) general envelope theorem on compact intervals `[a, b]` (uniform derivative bounds imply equi-Lipschitzness, value-function Lipschitzness and absolute continuity, a.e. differentiability, pointwise and one-sided directional derivatives, and the integral envelope formula).
+- [`PavanSegalToikkaDynamicMechanism/ImpulseResponse.lean`](PavanSegalToikkaDynamicMechanism/ImpulseResponse.lean) — Shock-representation finite-horizon dynamic environments (`DynamicEnv`, `DynamicMechanism`), recursive backward and forward Impulse Response Functions (`irfMat`, `pathIRF`), Markov multiplicative chain rule (`I_k^t = ∏_{s=k}^{t-1} ∂_{θ_s} φ_{s+1}`), Pathwise Differentiation Lemma (`d/dθ_k θ_t = I_k^t`), and **Theorem 1** (pathwise/finite-shock/continuation/period-0 Dynamic Envelope Theorem and Dynamic Revenue Equivalence).
+- [`PavanSegalToikkaDynamicMechanism/DynamicIC.lean`](PavanSegalToikkaDynamicMechanism/DynamicIC.lean) — **Theorem 2** (necessity of Integral Monotonicity at any continuation history and period 0, and specialization to Average Monotonicity for separable linear payoffs `u_t(θ_t, x_t) = θ_t x_t`), the Markov one-shot deviation principle under product shock measures (`Measure.pi ν`), and **Theorem 3** (sufficiency of the envelope formula + Average Monotonicity for global `DynamicIC`, plus explicit backward-recursive Myersonian canonical transfers `canonicalTransfer` implementing any monotone causal allocation rule).
+- [`PavanSegalToikkaDynamicMechanism/OptimalMechanism.lean`](PavanSegalToikkaDynamicMechanism/OptimalMechanism.lean) — Initial-type distribution primitives (`initCDF`, `initSurvival`, `invHazardRate`, `initQuantile`, CDF pushforward), dynamic virtual surplus and Fubini revenue/profit equivalence, **Theorem 4** in the regular case (`optimal_dynamic_mechanism_regular`, `optimal_linear_dynamic_mechanism_canonical`) and irregular dynamic-ironing case via greatest convex minorant in quantile space (`convexMinorant01`, `ironedDeriv01`, `ironedFn`, Myerson ironing inequality/equality, `optimal_dynamic_mechanism_ironed_of_dynamicIC`), and concrete two-period Boolean-shock AR(1) regular and irregular witnesses verifying all hypotheses and conclusions of Theorems 1–4.
+
+## Paper-to-Lean Theorem Mapping
+
+| Paper Result | Lean Declaration(s) | File |
+|---|---|---|
+| Milgrom–Segal (2002): Equi-Lipschitz & Value Function Lipschitz / AC | `equiLipschitz_of_hasDerivAt_bound`, `envelope_lipschitzOnWith`, `envelope_lipschitzOnWith_iSup`, `envelope_absolutelyContinuousOnInterval`, `envelope_ae_differentiableAt` | [`Envelope.lean`](PavanSegalToikkaDynamicMechanism/Envelope.lean) |
+| Milgrom–Segal (2002): Pointwise, Directional & Integral Envelope Theorems | `envelope_hasDerivAt_of_differentiableAt`, `envelope_deriv_eq_of_differentiableAt`, `envelope_integral_sub_ae`, `envelope_integral_formula`, `envelope_hasDerivAt_of_continuousAt`, `envelope_hasDerivWithinAt_right`, `envelope_hasDerivWithinAt_left` | [`Envelope.lean`](PavanSegalToikkaDynamicMechanism/Envelope.lean) |
+| Recursive Backward/Forward IRFs & Markov Chain Rule | `irfMat`, `irfMat_of_gt`, `irfMat_forward_eq`, `irfMat_markov`, `irfMat_ar1`, `pathIRF`, `pathIRF_markov` | [`ImpulseResponse.lean`](PavanSegalToikkaDynamicMechanism/ImpulseResponse.lean) |
+| Pathwise Differentiation Lemma ($d\theta_t / d\theta_k = I_k^t$) | `pathwise_differentiation_lemma`, `pathwise_differentiation_lemma_typePath` | [`ImpulseResponse.lean`](PavanSegalToikkaDynamicMechanism/ImpulseResponse.lean) |
+| Theorem 1: Pathwise & Finite-Shock Dynamic Envelope Formulas | `pathwise_envelope_formula`, `finite_shock_envelope_formula` | [`ImpulseResponse.lean`](PavanSegalToikkaDynamicMechanism/ImpulseResponse.lean) |
+| Theorem 1: Continuation & Period-0 Dynamic Envelope Theorem | `continuation_envelope_formula`, `dynamic_envelope_theorem`, `dynamic_envelope_theorem_of_dynamicIC` | [`ImpulseResponse.lean`](PavanSegalToikkaDynamicMechanism/ImpulseResponse.lean) |
+| Theorem 1: Dynamic Revenue Equivalence | `dynamic_revenue_equivalence` | [`ImpulseResponse.lean`](PavanSegalToikkaDynamicMechanism/ImpulseResponse.lean) |
+| Theorem 2: Necessity of Integral Monotonicity | `continuation_ic_necessity_integral_monotonicity`, `dynamic_ic_necessity_integral_monotonicity`, `dynamic_ic_necessity_integral_monotonicity_of_dynamicIC` | [`DynamicIC.lean`](PavanSegalToikkaDynamicMechanism/DynamicIC.lean) |
+| Theorem 2: Average Monotonicity (Separable Linear Payoffs) | `linearEnv`, `dynamic_ic_average_monotonicity` | [`DynamicIC.lean`](PavanSegalToikkaDynamicMechanism/DynamicIC.lean) |
+| Markov One-Shot Deviation Principle | `markov_one_shot_deviation_ic` | [`DynamicIC.lean`](PavanSegalToikkaDynamicMechanism/DynamicIC.lean) |
+| Theorem 3: Sufficiency of Envelope Formula + Average Monotonicity | `mimic_ic_of_envelope_and_average_monotonicity`, `dynamic_ic_sufficiency_average_monotonicity` | [`DynamicIC.lean`](PavanSegalToikkaDynamicMechanism/DynamicIC.lean) |
+| Theorem 3: Sufficiency of Monotone Allocations & Canonical Transfers | `canonicalPeriodTransfer`, `canonicalTransfer`, `dynamic_ic_sufficiency_monotone_allocation` | [`DynamicIC.lean`](PavanSegalToikkaDynamicMechanism/DynamicIC.lean) |
+| Initial-Type Distribution, Quantile Inversion & CDF Pushforward | `initCDF`, `initSurvival`, `invHazardRate`, `initQuantile`, `measure_map_initCDFClamped`, `integral_mul_comp_initCDF`, `integral_mul_comp_initCDF_prefix` | [`OptimalMechanism.lean`](PavanSegalToikkaDynamicMechanism/OptimalMechanism.lean) |
+| Dynamic Virtual Surplus & Revenue/Profit Equivalence | `periodDynamicVirtualSurplus`, `totalDynamicVirtualSurplus`, `dynamicVirtualValue`, `profit_eq_virtual_surplus_integral`, `revenue_eq_virtual_surplus_integral`, `profit_eq_totalDynamicVirtualSurplus`, `revenue_eq_totalDynamicVirtualSurplus`, `revenue_eq_totalDynamicVirtualSurplus_of_dynamicIC` | [`OptimalMechanism.lean`](PavanSegalToikkaDynamicMechanism/OptimalMechanism.lean) |
+| Theorem 4 (Regular Case): Pointwise Optimal Dynamic Mechanism | `optimal_dynamic_mechanism_regular`, `optimal_dynamic_mechanism_regular_of_dynamicIC`, `optimal_linear_dynamic_mechanism_canonical` | [`OptimalMechanism.lean`](PavanSegalToikkaDynamicMechanism/OptimalMechanism.lean) |
+| Greatest Convex Minorant & Myerson Ironing Inequality / Equality | `convexMinorant01`, `ironedDeriv01`, `ironedFn`, `FlatOnPooled`, `ironed_integral_le`, `ironed_integral_eq_of_flat_on_pooled` | [`OptimalMechanism.lean`](PavanSegalToikkaDynamicMechanism/OptimalMechanism.lean) |
+| Theorem 2 Corollary: Envelope Slope Monotonicity (State-Independent IRFs) | `monotoneOn_dynamicEnvelopeIntegrand_of_indepIRF` | [`OptimalMechanism.lean`](PavanSegalToikkaDynamicMechanism/OptimalMechanism.lean) |
+| Theorem 4 (Irregular Case): Dynamic Ironing Profit Bound & Optimality | `ironed_profit_bound`, `ironed_profit_bound_of_dynamicIC`, `ironed_revenue_bound_of_dynamicIC`, `optimal_dynamic_mechanism_ironed`, `optimal_dynamic_mechanism_ironed_of_dynamicIC` | [`OptimalMechanism.lean`](PavanSegalToikkaDynamicMechanism/OptimalMechanism.lean) |
+| Concrete AR(1) Regular Witness ($T=2$, $\theta_0 \sim U[0, 2]$, $\delta = 1/2$) | `ar1Reg_theorem1_envelope`, `ar1Reg_theorem2_mono`, `ar1Reg_theorem3_ic_ir`, `ar1Reg_theorem4_optimal`, `ar1Reg_nontrivial_and_shock_dependent` | [`OptimalMechanism.lean`](PavanSegalToikkaDynamicMechanism/OptimalMechanism.lean) |
+| Concrete AR(1) Irregular Ironing Witness ($T=2$, $\theta_0 \in [0, 7/2]$, $\delta = 1/2$) | `myersonVirtualValue_f_irr_not_monotone`, `convexMinorant01_H_irr_eq`, `ar1Irreg_flatOnPooled`, `ar1Irreg_theorem1_envelope`, `ar1Irreg_theorem2_mono`, `ar1Irreg_theorem3_ic_ir`, `ar1Irreg_theorem4_optimal`, `ar1Irreg_pooling_shock_revenue` | [`OptimalMechanism.lean`](PavanSegalToikkaDynamicMechanism/OptimalMechanism.lean) |
+
+## Scope Notes
+
+- **Finite-Horizon Shock Representation & Standard Axioms**: The formalization models a finite-horizon single-agent (or independent private-value) environment indexed by `t : Fin T` (corresponding to periods $1, \dots, T$) in shock representation $\theta_t = \varphi_t(\theta^{t-1}, \varepsilon_t)$. Every declaration in `PavanSegalToikkaDynamicMechanism.*` compiles with zero `sorry`/`admit`/`axiom`/`unsafe` and uses only standard Lean axioms (`propext`, `Classical.choice`, `Quot.sound`).
+- **General Causal vs. Markovian Hypotheses**: Theorems 1 and 2 (`dynamic_envelope_theorem`, `dynamic_revenue_equivalence`, `dynamic_ic_necessity_integral_monotonicity`, `dynamic_ic_average_monotonicity`) apply to arbitrary causal non-Markovian transition rules (`Causal φ`) and arbitrary shock measures `μ`. Global multi-period deviation sufficiency (`markov_one_shot_deviation_ic`, `dynamic_ic_sufficiency_average_monotonicity`, `dynamic_ic_sufficiency_monotone_allocation`) assumes Markov transitions (`MarkovTransition φ`) and independent period shocks (`Measure.pi ν`).
+- **Dynamic Ironing Boundary**: `ironed_integral_le` and `ironed_integral_eq_of_flat_on_pooled` prove the exact Myersonian ironing lemma on quantile space $[0, 1]$ for bounded initial-type virtual values on $[a, b]$ with positive density $f > 0$ on $(a, b)$. Under state-independent period-0 IRFs (`hIRF_indep`, satisfied by all AR(1) / affine shock transitions), `monotoneOn_dynamicEnvelopeIntegrand_of_indepIRF` derives monotonicity of the envelope integrand $D(\theta_1)$ directly from Theorem 2, yielding `optimal_dynamic_mechanism_ironed_of_dynamicIC`. Outside state-independent IRFs, `optimal_dynamic_mechanism_ironed` takes `MonotoneOn D (Icc a b)` and `FlatOnPooled` as explicit hypotheses.
+- **Regularity Packages**: Differentiation under the integral sign, Fubini interchange, and integrability of canonical recursive transfers are packaged into explicit structure hypotheses (`ContEnvelopeReg`, `CanonicalMarkovReg`, `OptimalMechIntegrability`) rather than imposing global $C^1$ / uniform boundedness assumptions on all mechanisms; both AR(1) concrete witnesses fully construct every field of these structures without vacuity.
+
+## Verification
+
+Run the standalone verification script (checks zero `sorry`/`admit`/`axiom`/`unsafe`, builds the entire project, and audits every `PavanSegalToikkaDynamicMechanism.*` declaration for standard Lean axioms only):
+
+```bash
+bash verify.sh
+```
