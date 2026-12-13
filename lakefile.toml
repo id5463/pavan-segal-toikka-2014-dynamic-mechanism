@@ -1,10 +1,14 @@
-name = "pavan-segal-toikka-2014-dynamic-mechanism"
+name = "PavanSegalToikkaDynamicMechanism"
 version = "0.1.0"
 defaultTargets = ["PavanSegalToikkaDynamicMechanism"]
 
+[leanOptions]
+relaxedAutoImplicit = false
+
 [[require]]
 name = "mathlib"
-scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.34.0"
 
 [[lean_lib]]
 name = "PavanSegalToikkaDynamicMechanism"

@@ -1,0 +1,7 @@
+/.lake
+/build
+*.olean
+*.ilean
+*.c
+*.o
+.verify_axioms_*.lean
